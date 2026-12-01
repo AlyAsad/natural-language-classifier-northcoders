@@ -1,5 +1,3 @@
-"""Cleaning functions for the raw dataset. Pure pandas, no I/O, so they are easy to test."""
-
 import pandas as pd
 
 
