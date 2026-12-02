@@ -46,6 +46,61 @@ Note: some texts still appear more than once with *different* labels; these are 
 Set the handler to `ingest.handler` (package the contents of `src/` at the zip root).
 Pass `{"force": true}` in the event to rebuild. Lambda can only write to `/tmp`, so also set `HF_HOME=/tmp/hf`.
 
+# Training the model
+
+`src/train_model.py` loads the cleaned CSV, makes a stratified 80/20 train/validation split, trains a
+TF-IDF (unigrams + bigrams) + Logistic Regression pipeline (balanced class weights) and saves it with pickle
+to `models/trained_model.pkl`. Accuracy, macro precision/recall/F1, a classification report and a confusion
+matrix are logged.
+
+```bash
+python src/train_model.py                                         # local data/cleaned_dataset.csv
+python src/train_model.py --data s3://my-bucket/cleaned_dataset.csv  # read from S3 (uses your AWS credentials)
+python src/train_model.py --model-out models/other.pkl            # custom output path
+```
+
+`--data` / `--model-out` can also be set with the `DATA_PATH` / `MODEL_PATH` environment variables.
+
+## Model choice
+
+Compared on the same validation split (TF-IDF features):
+
+| model                                   | accuracy | macro F1 |
+|-----------------------------------------|----------|----------|
+| Complement Naive Bayes                  | 0.884    | 0.834    |
+| Linear SVM                              | 0.881    | 0.824    |
+| Logistic Regression                     | 0.889    | 0.838    |
+| Logistic Regression (balanced weights) | **0.900** | **0.863** |
+
+Balanced logistic regression is used: it does best on the rare classes (`love`, `surprise`). Training takes ~2 minutes on a laptop.
+
+Words with the highest learned weight per emotion (from `coef_` of the trained model):
+
+| emotion  | top words                                                   |
+|----------|-------------------------------------------------------------|
+| sadness  | aching, dull, disturbed, troubled, messy, abused            |
+| joy      | feel, innocent, sincere, resolved, acceptable, pleasant     |
+| love     | tender, gentle, sympathetic, naughty, lovely, delicate      |
+| anger    | dangerous, rude, greedy, violent, rushed, distracted        |
+| fear     | shaken, paranoid, vulnerable, terrified, hesitant, shaky    |
+| surprise | impressed, curious, shocked, surprised, amazed, funny       |
+
+## Using the saved model
+
+The pickle holds the whole pipeline, so it takes raw text:
+
+```python
+import pickle
+
+with open("models/trained_model.pkl", "rb") as f:
+    model = pickle.load(f)
+
+labels = ["sadness", "joy", "love", "anger", "fear", "surprise"]
+print(labels[model.predict(["i feel really happy today"])[0]])
+```
+
+Lowercase input first to match the training data (see `clean_text` in `src/clean.py`).
+
 ## Tests
 
 ```bash
