@@ -101,6 +101,35 @@ print(labels[model.predict(["i feel really happy today"])[0]])
 
 Lowercase input first to match the training data (see `clean_text` in `src/clean.py`).
 
+# Command-line interface
+
+Train the model first, then:
+
+```bash
+python src/simple_interface.py                   # uses models/trained_model.pkl
+python src/simple_interface.py --model other.pkl # or set MODEL_PATH
+python src/simple_interface.py --debug           # also log all class probabilities
+```
+
+```
+> Enter a sentence to classify: why would you lie to me, that makes me furious
+[Result] Anger (95% confident)
+```
+
+Type `exit` (or `quit`, `q`, Ctrl+D) to stop. Input is cleaned the same way as the training data.
+
+The interface uses `EmotionClassifier` from `src/emotion_classifier.py`, which can be used on its own:
+
+```python
+from emotion_classifier import EmotionClassifier
+
+classifier = EmotionClassifier("models/trained_model.pkl")
+emotion, confidence = classifier.classify("I am scared of the exam tomorrow")  # ("fear", 0.99)
+```
+
+The model was trained on short "i feel ..." style sentences, so it is less reliable on other phrasing
+(low confidence scores are a sign of this).
+
 ## Tests
 
 ```bash
